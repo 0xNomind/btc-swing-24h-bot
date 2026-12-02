@@ -187,7 +187,8 @@ class DualHorizonBot:
             return self._sell_slice(state, qty, rem, URGENT_SLIP_BPS)
 
         # Minimal compliance safeguard if zero setups triggered over the full 24h window
-        if bar_idx == COMPLIANCE_FALLBACK_BAR and self.filled_trades == 0 and qty == 0:
+        # Uses a range rather than a single bar so a gap at 1430/1431 still guarantees a fill
+        if COMPLIANCE_FALLBACK_BAR <= bar_idx <= LAST_ACTION_BAR and self.filled_trades == 0 and qty == 0:
             fallback_spend = max(self.min_notional, 2_000_000)
             if state.cash >= fallback_spend:
                 return [{
@@ -200,6 +201,8 @@ class DualHorizonBot:
         # State-sync invariant in case a prior order was rejected on a gap or slippage spike
         if self.mode == "flat" and qty > 0:
             self.mode = "holding"
+            if self.active_signal is None:
+                self.active_signal = "A"
             if self.peak_close <= 0.0:
                 self.peak_close = close_f
         elif self.mode in ("holding", "exiting") and qty == 0:
